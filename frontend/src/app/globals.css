@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 224 38% 6%;
+    --foreground: 210 25% 98%;
+    --card: 225 32% 12%;
+    --card-foreground: 210 25% 98%;
+    --popover: 225 32% 12%;
+    --popover-foreground: 210 25% 98%;
+    --primary: 169 84% 45%;
+    --primary-foreground: 210 40% 10%;
+    --secondary: 223 28% 16%;
+    --secondary-foreground: 210 25% 96%;
+    --muted: 223 24% 18%;
+    --muted-foreground: 217 18% 72%;
+    --accent: 46 93% 62%;
+    --accent-foreground: 223 30% 12%;
+    --destructive: 0 75% 56%;
+    --destructive-foreground: 210 40% 96%;
+    --border: 220 28% 23%;
+    --input: 220 28% 23%;
+    --ring: 169 84% 45%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 222 42% 4%;
+    --foreground: 210 25% 96%;
+    --card: 223 36% 10%;
+    --card-foreground: 210 25% 96%;
+    --popover: 223 36% 10%;
+    --popover-foreground: 210 25% 96%;
+    --primary: 168 83% 48%;
+    --primary-foreground: 210 40% 10%;
+    --secondary: 222 28% 16%;
+    --secondary-foreground: 210 25% 96%;
+    --muted: 222 22% 18%;
+    --muted-foreground: 217 18% 74%;
+    --accent: 46 93% 62%;
+    --accent-foreground: 223 30% 12%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 210 40% 96%;
+    --border: 222 24% 22%;
+    --input: 222 24% 22%;
+    --ring: 168 83% 48%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(120% 80% at 20% 20%, rgba(45, 212, 191, 0.12), transparent),
+      radial-gradient(80% 60% at 80% 0%, rgba(250, 204, 21, 0.12), transparent),
+      radial-gradient(120% 80% at 50% 100%, rgba(56, 189, 248, 0.08), transparent),
+      linear-gradient(145deg, #0b132b 0%, #0f172a 35%, #0a1726 100%);
+    font-family: var(--font-grotesk), system-ui, -apple-system, sans-serif;
+  }
+
+  ::selection {
+    background-color: rgba(45, 212, 191, 0.18);
+    color: #e2e8f0;
+  }
+}
