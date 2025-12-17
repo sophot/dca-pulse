@@ -11,6 +11,9 @@ const spaceGrotesk = Space_Grotesk({
 export const metadata: Metadata = {
   title: 'DCA Pulse',
   description: 'Calculate investment returns with dollar-cost averaging',
+  icons: {
+    icon: '/logo.png',
+  },
 }
 
 export default function RootLayout({
