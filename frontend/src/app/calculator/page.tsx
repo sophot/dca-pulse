@@ -1,19 +1,23 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { format } from 'date-fns'
+import { useEffect, useMemo, useState } from 'react'
+import { format, isValid, parseISO } from 'date-fns'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { CheckCircle2, Clock3, LineChart as LineChartIcon, Shield, Sparkles, TrendingUp } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock3, LineChart as LineChartIcon, Shield, Sparkles, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Calendar } from '@/components/ui/calendar'
 import {
   apiClient,
   InvestmentCalculationRequest,
   InvestmentCalculationResponse,
   TickerValidationResponse,
+  TickerSuggestion,
 } from '@/lib/api'
+import type { DateRange } from 'react-day-picker'
 
 type ChartPoint = {
   label: string
@@ -84,6 +88,9 @@ export default function CalculatorPage() {
   const [tickerValidating, setTickerValidating] = useState(false)
   const [tickerValid, setTickerValid] = useState<boolean | null>(null)
   const [tickerInfo, setTickerInfo] = useState<string>('Validate a symbol to see live pricing')
+  const [tickerSuggestions, setTickerSuggestions] = useState<TickerSuggestion[]>([])
+  const [tickerSearching, setTickerSearching] = useState(false)
+  const [showTickerSuggestions, setShowTickerSuggestions] = useState(false)
 
   const chartData = useMemo<ChartPoint[]>(() => {
     if (!result) return []
@@ -106,6 +113,47 @@ export default function CalculatorPage() {
     const total = formData.initial_investment + formData.monthly_investment * monthlyCount
     return Number.isFinite(total) ? total : null
   }, [formData.initial_investment, formData.monthly_investment, timeInMarketMonths])
+
+  const selectedDateRange = useMemo<DateRange | undefined>(() => {
+    const start = parseISO(formData.start_date)
+    const end = parseISO(formData.end_date)
+    const from = isValid(start) ? start : undefined
+    const to = isValid(end) ? end : undefined
+    if (!from && !to) return undefined
+    return { from, to }
+  }, [formData.end_date, formData.start_date])
+
+  const dateRangeLabel = useMemo(() => {
+    if (selectedDateRange?.from && selectedDateRange?.to) {
+      return `${format(selectedDateRange.from, 'MMM d, yyyy')} - ${format(selectedDateRange.to, 'MMM d, yyyy')}`
+    }
+    if (selectedDateRange?.from) {
+      return `${format(selectedDateRange.from, 'MMM d, yyyy')} - Pick an end`
+    }
+    return 'Select date range'
+  }, [selectedDateRange])
+
+
+  const handleDateRangeSelect = (range: DateRange | undefined) => {
+    if (!range?.from) return
+    const nextStart = format(range.from, 'yyyy-MM-dd')
+    let nextEnd = formData.end_date
+
+    if (range.to) {
+      nextEnd = format(range.to, 'yyyy-MM-dd')
+    } else {
+      const currentEnd = parseISO(formData.end_date)
+      if (!isValid(currentEnd) || currentEnd < range.from) {
+        nextEnd = nextStart
+      }
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      start_date: nextStart,
+      end_date: nextEnd,
+    }))
+  }
 
   const validateTicker = async (ticker: string) => {
     if (!ticker.trim()) {
@@ -154,6 +202,40 @@ export default function CalculatorPage() {
     }
   }
 
+  useEffect(() => {
+    const query = formData.ticker.trim()
+    if (!query) {
+      setTickerSuggestions([])
+      setShowTickerSuggestions(false)
+      return
+    }
+
+    const handle = window.setTimeout(async () => {
+      setTickerSearching(true)
+      try {
+        const response = await apiClient.searchTickers(query)
+        setTickerSuggestions(response.results)
+        setShowTickerSuggestions(true)
+      } catch (error) {
+        console.error('Ticker search error:', error)
+        setTickerSuggestions([])
+      } finally {
+        setTickerSearching(false)
+      }
+    }, 250)
+
+    return () => {
+      window.clearTimeout(handle)
+    }
+  }, [formData.ticker])
+
+  const selectTickerSuggestion = (symbol: string) => {
+    setFormData((prev) => ({ ...prev, ticker: symbol }))
+    setShowTickerSuggestions(false)
+    setTickerSuggestions([])
+    void validateTicker(symbol)
+  }
+
   return (
     <div className="relative min-h-screen overflow-hidden pb-16">
       <div className="pointer-events-none absolute inset-0">
@@ -179,27 +261,27 @@ export default function CalculatorPage() {
               </div>
               <div className="space-y-3">
                 <h1 className="text-4xl font-semibold leading-tight text-slate-50 sm:text-5xl">
-                  Investor calculator, reimagined for clarity.
+                  DCA Pulse, reimagined for clarity.
                 </h1>
                 <p className="max-w-2xl text-lg text-slate-200/80">
                   Run confident simulations with real pricing, polished visuals, and instant feedback.
                   Track how disciplined monthly contributions compound across any ticker.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-4 text-sm text-slate-200">
-                <div className="flex items-center gap-2">
-                  <Shield className="h-4 w-4 text-emerald-300" />
-                  <span>JWT + Google OAuth ready</span>
+                <div className="flex flex-wrap items-center gap-4 text-sm text-slate-200">
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-4 w-4 text-emerald-300" />
+                    <span>Market-grade data</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Clock3 className="h-4 w-4 text-amber-200" />
+                    <span>Compounding clarity</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-cyan-200" />
+                    <span>Strategy-ready insights</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Clock3 className="h-4 w-4 text-amber-200" />
-                  <span>Multi-year horizons</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-cyan-200" />
-                  <span>Responsive shadcn UI</span>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -235,17 +317,37 @@ export default function CalculatorPage() {
                       <Label htmlFor="ticker" className="text-slate-200">
                         Stock ticker
                       </Label>
-                      <Input
-                        id="ticker"
-                        type="text"
-                        placeholder="e.g., AAPL, VOO, NVDA"
-                        value={formData.ticker}
-                        onChange={(e) => handleInputChange('ticker', e.target.value.toUpperCase())}
-                        className="border-slate-700 bg-slate-900/60 text-slate-50"
-                        required
-                      />
+                      <div className="relative">
+                        <Input
+                          id="ticker"
+                          type="text"
+                          placeholder="e.g., AAPL, VOO, NVDA"
+                          value={formData.ticker}
+                          onChange={(e) => handleInputChange('ticker', e.target.value.toUpperCase())}
+                          onFocus={() => setShowTickerSuggestions(true)}
+                          onBlur={() => window.setTimeout(() => setShowTickerSuggestions(false), 150)}
+                          className="border-slate-700 bg-slate-900/60 text-slate-50"
+                          required
+                        />
+                        {showTickerSuggestions && tickerSuggestions.length > 0 && (
+                          <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-900/95 shadow-xl">
+                            {tickerSuggestions.map((suggestion) => (
+                              <button
+                                key={suggestion.symbol}
+                                type="button"
+                                onMouseDown={() => selectTickerSuggestion(suggestion.symbol)}
+                                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-slate-100 hover:bg-slate-800/80"
+                              >
+                                <span className="font-semibold">{suggestion.symbol}</span>
+                                <span className="text-xs text-slate-400">{suggestion.name ?? 'Ticker'}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-400">
                         {tickerValidating && 'Validating...'}
+                        {tickerSearching && !tickerValidating && 'Searching tickers...'}
                         {tickerValid === true && !tickerValidating && (
                           <span className="text-emerald-300">{tickerInfo}</span>
                         )}
@@ -314,34 +416,32 @@ export default function CalculatorPage() {
                     </div>
                   </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="start_date" className="text-slate-200">
-                        Start date
-                      </Label>
-                      <Input
-                        id="start_date"
-                        type="date"
-                        value={formData.start_date}
-                        onChange={(e) => handleInputChange('start_date', e.target.value)}
-                        className="border-slate-700 bg-slate-900/60 text-slate-50"
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="end_date" className="text-slate-200">
-                        End date
-                      </Label>
-                      <Input
-                        id="end_date"
-                        type="date"
-                        value={formData.end_date}
-                        onChange={(e) => handleInputChange('end_date', e.target.value)}
-                        className="border-slate-700 bg-slate-900/60 text-slate-50"
-                        required
-                      />
-                    </div>
+                  <div className="space-y-2">
+                    <Label className="text-slate-200">Date range</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          className="flex w-full items-center justify-between rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-3 text-left text-sm text-slate-100 transition hover:border-emerald-300/50"
+                        >
+                          <div className="space-y-1">
+                            <p className="text-xs uppercase tracking-wide text-slate-400">Select period</p>
+                            <p className="text-base font-semibold text-slate-50">{dateRangeLabel}</p>
+                          </div>
+                          <CalendarDays className="h-5 w-5 text-slate-400" />
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-auto p-0">
+                        <Calendar
+                          mode="range"
+                          numberOfMonths={2}
+                          selected={selectedDateRange}
+                          defaultMonth={selectedDateRange?.from}
+                          onSelect={handleDateRangeSelect}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
                   </div>
 
                   <Button

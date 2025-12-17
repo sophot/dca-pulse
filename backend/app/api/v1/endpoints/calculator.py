@@ -4,6 +4,7 @@ Investment calculator endpoints.
 from fastapi import APIRouter, HTTPException
 from app.database.schemas.investment import InvestmentCalculationRequest, InvestmentCalculationResponse
 from app.services.investment_service import investment_calculator
+from app.services.ticker_service import search_tickers
 
 router = APIRouter()
 
@@ -50,3 +51,10 @@ async def validate_ticker(ticker: str):
         }
     except Exception as e:
         return {"valid": False, "message": f"Error validating ticker: {str(e)}"}
+
+
+@router.get("/search-tickers")
+async def search_ticker_symbols(query: str, limit: int = 8):
+    """Search tickers by prefix for autocomplete suggestions."""
+    results = search_tickers(query, limit)
+    return {"results": results}

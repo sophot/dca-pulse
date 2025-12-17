@@ -9,7 +9,7 @@ const spaceGrotesk = Space_Grotesk({
 })
 
 export const metadata: Metadata = {
-  title: 'Investor Calculator',
+  title: 'DCA Pulse',
   description: 'Calculate investment returns with dollar-cost averaging',
 }
 

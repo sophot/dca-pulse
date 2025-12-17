@@ -46,6 +46,15 @@ export interface TickerValidationResponse {
   message?: string
 }
 
+export interface TickerSuggestion {
+  symbol: string
+  name?: string
+}
+
+export interface TickerSearchResponse {
+  results: TickerSuggestion[]
+}
+
 class ApiClient {
   private baseUrl: string
   private token: string | null = null
@@ -138,6 +147,15 @@ class ApiClient {
       headers: this.getHeaders(),
     })
     return this.handleResponse<TickerValidationResponse>(response)
+  }
+
+  async searchTickers(query: string, limit = 8): Promise<TickerSearchResponse> {
+    const params = new URLSearchParams({ query, limit: String(limit) })
+    const response = await fetch(`${this.baseUrl}/api/calculator/search-tickers?${params.toString()}`, {
+      method: 'GET',
+      headers: this.getHeaders(),
+    })
+    return this.handleResponse<TickerSearchResponse>(response)
   }
 
   logout() {
