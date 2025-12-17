@@ -41,7 +41,8 @@ app.include_router(api_router, prefix=settings.api_v1_prefix)
 @app.on_event("startup")
 async def startup_event():
     """Initialize database tables on startup."""
-    await create_tables()
+    if settings.enable_db:
+        await create_tables()
 
 
 if __name__ == "__main__":

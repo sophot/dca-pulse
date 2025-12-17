@@ -51,6 +51,8 @@ class InvestmentCalculator:
 
             if hist.empty:
                 raise ValueError(f"No data available for ticker {ticker}")
+            if isinstance(hist.index, pd.DatetimeIndex) and hist.index.tz is not None:
+                hist.index = hist.index.tz_localize(None)
 
             # Initialize investment tracking
             total_invested = initial_investment

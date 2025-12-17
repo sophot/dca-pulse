@@ -1,22 +1,16 @@
 """
 Investment calculator endpoints.
 """
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.database.connection import get_db
+from fastapi import APIRouter, HTTPException
 from app.database.schemas.investment import InvestmentCalculationRequest, InvestmentCalculationResponse
 from app.services.investment_service import investment_calculator
-from app.api.auth_deps import get_current_user
 
 router = APIRouter()
 
 
 @router.post("/calculate", response_model=InvestmentCalculationResponse)
 async def calculate_investment(
-    request: InvestmentCalculationRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user=Depends(get_current_user)
+    request: InvestmentCalculationRequest
 ):
     """Calculate investment returns for given parameters."""
     try:
@@ -28,6 +22,8 @@ async def calculate_investment(
             start_date=request.start_date,
             end_date=request.end_date
         )
+        print("result")
+        print(result)
         return InvestmentCalculationResponse(**result)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

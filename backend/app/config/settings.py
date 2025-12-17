@@ -42,6 +42,7 @@ class Settings(BaseSettings):
 
     # Database Configuration
     database_url: str = Field(default="postgresql+psycopg2://admin:password@localhost:5432/investor_calculator", env="DATABASE_URL")
+    enable_db: bool = Field(default=False, env="ENABLE_DB")
 
     # CORS Configuration
     cors_allow_origins: Optional[str] = Field(default="http://localhost:3000,http://localhost:3001", env="CORS_ALLOW_ORIGINS")

@@ -3,17 +3,11 @@ Main API router for version 1 endpoints.
 """
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import (
-    auth,
-    calculator,
-    portfolios,
-    health,
-)
+from app.api.v1.endpoints.calculator import router as calculator_router
+from app.api.v1.endpoints.health import router as health_router
 
 api_router = APIRouter()
 
 # Include endpoint routers
-api_router.include_router(health, prefix="/health", tags=["health"])
-api_router.include_router(auth, prefix="/auth", tags=["auth"])
-api_router.include_router(calculator, prefix="/calculator", tags=["calculator"])
-api_router.include_router(portfolios, prefix="/portfolios", tags=["portfolios"])
+api_router.include_router(health_router, prefix="/health", tags=["health"])
+api_router.include_router(calculator_router, prefix="/calculator", tags=["calculator"])

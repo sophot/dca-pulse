@@ -3,15 +3,7 @@
 import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import {
-  ArrowUpRight,
-  CheckCircle2,
-  Clock3,
-  LineChart as LineChartIcon,
-  Shield,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react'
+import { CheckCircle2, Clock3, LineChart as LineChartIcon, Shield, Sparkles, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -30,15 +22,6 @@ type ChartPoint = {
   price: number
 }
 
-type Preset = {
-  name: string
-  description: string
-  ticker: string
-  initial: number
-  monthly: number
-  day: number
-}
-
 const defaultDates = (() => {
   const today = new Date()
   const end = today.toISOString().split('T')[0]
@@ -46,33 +29,6 @@ const defaultDates = (() => {
   start.setFullYear(start.getFullYear() - 5)
   return { start: start.toISOString().split('T')[0], end }
 })()
-
-const presets: Preset[] = [
-  {
-    name: 'Balanced growth',
-    description: 'Blue-chip with steady monthly buys',
-    ticker: 'AAPL',
-    initial: 2500,
-    monthly: 600,
-    day: 5,
-  },
-  {
-    name: 'Index core',
-    description: 'Passive S&P 500 exposure',
-    ticker: 'VOO',
-    initial: 1500,
-    monthly: 400,
-    day: 10,
-  },
-  {
-    name: 'Tech momentum',
-    description: 'Higher beta with disciplined cadence',
-    ticker: 'NVDA',
-    initial: 2000,
-    monthly: 750,
-    day: 15,
-  },
-]
 
 const quickTickers = ['AAPL', 'MSFT', 'VOO', 'NVDA', 'SPY']
 
@@ -83,12 +39,26 @@ const formatCurrency = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value)
 
+const getMonthsInRange = (start: string, end: string) => {
+  if (!start || !end) return 0
+  const startDate = new Date(start)
+  const endDate = new Date(end)
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return 0
+  if (endDate < startDate) return 0
+  return (
+    (endDate.getFullYear() - startDate.getFullYear()) * 12 +
+    (endDate.getMonth() - startDate.getMonth()) +
+    1
+  )
+}
+
 function ChartTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null
 
-  const invested = payload.find((item: any) => item.dataKey === 'invested')?.value ?? 0
-  const value = payload.find((item: any) => item.dataKey === 'value')?.value ?? 0
-  const price = payload.find((item: any) => item.dataKey === 'price')?.value ?? 0
+  const payloadData = payload[0]?.payload ?? {}
+  const invested = payload.find((item: any) => item.dataKey === 'invested')?.value ?? payloadData.invested ?? 0
+  const value = payload.find((item: any) => item.dataKey === 'value')?.value ?? payloadData.value ?? 0
+  const price = payloadData.price ?? 0
 
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900/90 px-3 py-2 text-xs shadow-lg">
@@ -102,10 +72,10 @@ function ChartTooltip({ active, payload, label }: any) {
 
 export default function CalculatorPage() {
   const [formData, setFormData] = useState<InvestmentCalculationRequest>({
-    ticker: presets[0].ticker,
-    initial_investment: presets[0].initial,
-    monthly_investment: presets[0].monthly,
-    investment_day: presets[0].day,
+    ticker: 'AAPL',
+    initial_investment: 2500,
+    monthly_investment: 600,
+    investment_day: 5,
     start_date: defaultDates.start,
     end_date: defaultDates.end,
   })
@@ -114,7 +84,6 @@ export default function CalculatorPage() {
   const [tickerValidating, setTickerValidating] = useState(false)
   const [tickerValid, setTickerValid] = useState<boolean | null>(null)
   const [tickerInfo, setTickerInfo] = useState<string>('Validate a symbol to see live pricing')
-  const [activePreset, setActivePreset] = useState<string>(presets[0].name)
 
   const chartData = useMemo<ChartPoint[]>(() => {
     if (!result) return []
@@ -127,6 +96,16 @@ export default function CalculatorPage() {
   }, [result])
 
   const monthsTracked = result?.monthly_data.length ?? 0
+  const timeInMarketMonths = useMemo(
+    () => getMonthsInRange(formData.start_date, formData.end_date),
+    [formData.end_date, formData.start_date]
+  )
+  const totalPlannedInvestment = useMemo(() => {
+    if (!timeInMarketMonths) return null
+    const monthlyCount = Math.max(timeInMarketMonths - 1, 0)
+    const total = formData.initial_investment + formData.monthly_investment * monthlyCount
+    return Number.isFinite(total) ? total : null
+  }, [formData.initial_investment, formData.monthly_investment, timeInMarketMonths])
 
   const validateTicker = async (ticker: string) => {
     if (!ticker.trim()) {
@@ -160,7 +139,8 @@ export default function CalculatorPage() {
       setResult(response)
     } catch (error) {
       console.error('Calculation error:', error)
-      alert('Error calculating investment. Please check your inputs and try again.')
+      const message = error instanceof Error ? error.message : 'Error calculating investment.'
+      alert(message)
     }
 
     setLoading(false)
@@ -170,21 +150,8 @@ export default function CalculatorPage() {
     setFormData((prev) => ({ ...prev, [field]: value }))
 
     if (field === 'ticker') {
-      setActivePreset(null)
       void validateTicker(value as string)
     }
-  }
-
-  const applyPreset = (preset: Preset) => {
-    setFormData((prev) => ({
-      ...prev,
-      ticker: preset.ticker,
-      initial_investment: preset.initial,
-      monthly_investment: preset.monthly,
-      investment_day: preset.day,
-    }))
-    setActivePreset(preset.name)
-    void validateTicker(preset.ticker)
   }
 
   return (
@@ -234,52 +201,6 @@ export default function CalculatorPage() {
                 </div>
               </div>
             </div>
-            <Card className="w-full max-w-sm border-emerald-300/30 bg-slate-900/70 text-left shadow-2xl shadow-emerald-500/20 backdrop-blur">
-              <CardHeader className="space-y-1">
-                <CardTitle className="flex items-center justify-between text-xl text-slate-50">
-                  Session pulse
-                  <ArrowUpRight className="h-5 w-5 text-emerald-300" />
-                </CardTitle>
-                <CardDescription className="text-slate-300">
-                  Validate a ticker and simulate with institutional-grade polish.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between rounded-lg border border-emerald-400/20 bg-emerald-500/5 px-4 py-3">
-                  <div>
-                    <p className="text-sm text-emerald-200">Live validation</p>
-                    <p className="text-lg font-semibold text-slate-50">
-                      {tickerValid === true ? 'Ready to calculate' : 'Awaiting symbol'}
-                    </p>
-                  </div>
-                  <CheckCircle2
-                    className={`h-8 w-8 ${
-                      tickerValid === true ? 'text-emerald-300' : 'text-slate-500'
-                    }`}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3 text-sm text-slate-200">
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-                    <p className="text-slate-400">Contribution cadence</p>
-                    <p className="text-lg font-semibold text-slate-50">
-                      Every {formData.investment_day || 1} day
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-                    <p className="text-slate-400">Time in market</p>
-                    <p className="text-lg font-semibold text-slate-50">
-                      {result ? `${monthsTracked} months` : 'Set a range'}
-                    </p>
-                  </div>
-                </div>
-                <div className="rounded-lg border border-amber-200/20 bg-amber-100/5 p-3 text-sm text-amber-50">
-                  <p className="font-semibold text-amber-100">Pro tip</p>
-                  <p className="text-amber-50/90">
-                    Try a preset, validate the ticker, then run a simulation to see compounding over time.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
           </div>
 
           <div className="grid items-start gap-6 lg:grid-cols-[1.05fr_0.95fr]">
@@ -423,24 +344,6 @@ export default function CalculatorPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
-                    {presets.map((preset) => (
-                      <button
-                        key={preset.name}
-                        type="button"
-                        onClick={() => applyPreset(preset)}
-                        className={`flex flex-col rounded-xl border px-4 py-3 text-left text-sm transition ${
-                          activePreset === preset.name
-                            ? 'border-emerald-300/70 bg-emerald-400/10 text-emerald-100'
-                            : 'border-slate-800 bg-slate-900/60 text-slate-200 hover:border-emerald-300/40 hover:text-emerald-50'
-                        }`}
-                      >
-                        <span className="font-semibold">{preset.name}</span>
-                        <span className="text-xs opacity-80">{preset.description}</span>
-                      </button>
-                    ))}
-                  </div>
-
                   <Button
                     type="submit"
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-300 px-4 py-6 text-base font-semibold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:shadow-amber-300/30"
@@ -477,33 +380,34 @@ export default function CalculatorPage() {
 
                   <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
                     <div className="flex items-center justify-between">
-                      <div className="text-sm text-slate-400">Monthly cadence</div>
+                      <div className="text-sm text-slate-400">Contribution cadence</div>
                       <Clock3 className="h-5 w-5 text-amber-200" />
                     </div>
                     <p className="mt-2 text-lg font-semibold text-slate-50">
+                      Day {formData.investment_day || 1} every month
+                    </p>
+                    <p className="text-xs text-slate-400">
                       ${formData.monthly_investment.toLocaleString()} / month
                     </p>
-                    <p className="text-xs text-slate-400">Auto-invest on day {formData.investment_day}</p>
+                    <p className="text-xs text-slate-400">
+                      Initial {formatCurrency(formData.initial_investment)}
+                    </p>
                   </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <p className="text-xs uppercase tracking-wide text-slate-400">Initial</p>
+                    <p className="text-xs uppercase tracking-wide text-slate-400">Time in market</p>
                     <p className="text-xl font-semibold text-slate-50">
-                      {formatCurrency(formData.initial_investment)}
+                      {timeInMarketMonths ? `${timeInMarketMonths} months` : 'Set a range'}
                     </p>
                   </div>
                   <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <p className="text-xs uppercase tracking-wide text-slate-400">Period</p>
+                    <p className="text-xs uppercase tracking-wide text-slate-400">Total contributions</p>
                     <p className="text-xl font-semibold text-slate-50">
-                      {formData.start_date} → {formData.end_date}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-                    <p className="text-xs uppercase tracking-wide text-slate-400">Presets</p>
-                    <p className="text-xl font-semibold text-slate-50">
-                      {activePreset ?? 'Custom plan'}
+                      {totalPlannedInvestment !== null
+                        ? formatCurrency(totalPlannedInvestment)
+                        : 'Set a range'}
                     </p>
                   </div>
                 </div>
@@ -592,9 +496,6 @@ export default function CalculatorPage() {
                   <CardDescription className="text-slate-300">
                     Visualize cumulative value versus contributions.
                   </CardDescription>
-                </div>
-                <div className="rounded-full border border-cyan-300/40 bg-cyan-400/10 px-3 py-1 text-sm font-medium text-cyan-100">
-                  Responsive chart
                 </div>
               </CardHeader>
               <CardContent className="h-[320px]">

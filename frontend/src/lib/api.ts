@@ -71,8 +71,32 @@ class ApiClient {
 
   private async handleResponse<T>(response: Response): Promise<T> {
     if (!response.ok) {
-      const error = await response.text()
-      throw new Error(error || `HTTP ${response.status}`)
+      const contentType = response.headers.get('content-type') || ''
+      let errorMessage = `HTTP ${response.status}`
+
+      if (contentType.includes('application/json')) {
+        const errorBody = await response.json().catch(() => null)
+        if (errorBody) {
+          if (typeof errorBody.detail === 'string') {
+            errorMessage = errorBody.detail
+          } else if (Array.isArray(errorBody.detail)) {
+            errorMessage = errorBody.detail
+              .map((item: { msg?: string; loc?: string[] }) => item.msg || JSON.stringify(item))
+              .join(', ')
+          } else if (typeof errorBody === 'string') {
+            errorMessage = errorBody
+          } else {
+            errorMessage = JSON.stringify(errorBody)
+          }
+        }
+      } else {
+        const errorText = await response.text()
+        if (errorText) {
+          errorMessage = errorText
+        }
+      }
+
+      throw new Error(errorMessage)
     }
     return response.json()
   }
